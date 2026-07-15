@@ -1,0 +1,97 @@
+services:
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: cursos-rabbitmq
+    restart: always
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: admin
+      RABBITMQ_DEFAULT_PASS: admin123
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  cursos-producer:
+    build:
+      context: ./cursos-producer
+      dockerfile: Dockerfile
+    container_name: cursos-producer
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./cursos-producer/efs-data:/app/efs
+      - ./cursos-producer/Wallet_DUOCUC:/app/wallet:ro
+    environment:
+      - SPRING_PROFILES_ACTIVE=cloud
+      - EFS_BASE_PATH=/app/efs
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+      - AWS_SESSION_TOKEN=${AWS_SESSION_TOKEN}
+      - AWS_REGION=${AWS_REGION:-us-east-1}
+      - AWS_S3_BUCKET_NAME=${AWS_S3_BUCKET_NAME}
+      - AWS_S3_ENABLED=true
+      - SPRING_DATASOURCE_URL=${SPRING_DATASOURCE_URL}
+      - SPRING_DATASOURCE_USERNAME=${SPRING_DATASOURCE_USERNAME}
+      - SPRING_DATASOURCE_PASSWORD=${SPRING_DATASOURCE_PASSWORD}
+      - SPRING_DATASOURCE_DRIVER=oracle.jdbc.OracleDriver
+      - SPRING_RABBITMQ_HOST=rabbitmq
+      - SPRING_RABBITMQ_PORT=5672
+      - SPRING_RABBITMQ_USERNAME=admin
+      - SPRING_RABBITMQ_PASSWORD=admin123
+      - APP_OAUTH2_RESOURCE_SERVER_ENABLED=true
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI:-https://login.microsoftonline.com/541b64a8-a5d3-4aa6-9cf2-1cbed298fc2c/v2.0}
+    restart: always
+
+  cursos-consumer:
+    build:
+      context: ./cursos-consumer
+      dockerfile: Dockerfile
+    container_name: cursos-consumer
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    ports:
+      - "8081:8081"
+    volumes:
+      - ./cursos-producer/efs-data:/app/efs
+      - ./cursos-consumer/Wallet_DUOCUC:/app/wallet:ro
+    environment:
+      - SPRING_PROFILES_ACTIVE=cloud
+      - EFS_BASE_PATH=/app/efs
+      - SPRING_DATASOURCE_URL=${SPRING_DATASOURCE_URL}
+      - SPRING_DATASOURCE_USERNAME=${SPRING_DATASOURCE_USERNAME}
+      - SPRING_DATASOURCE_PASSWORD=${SPRING_DATASOURCE_PASSWORD}
+      - SPRING_DATASOURCE_DRIVER=oracle.jdbc.OracleDriver
+      - SPRING_RABBITMQ_HOST=rabbitmq
+      - SPRING_RABBITMQ_PORT=5672
+      - SPRING_RABBITMQ_USERNAME=admin
+      - SPRING_RABBITMQ_PASSWORD=admin123
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+      - AWS_SESSION_TOKEN=${AWS_SESSION_TOKEN}
+      - AWS_REGION=${AWS_REGION:-us-east-1}
+      - AWS_S3_BUCKET_NAME=${AWS_S3_BUCKET_NAME}
+    restart: always
+
+  api-gateway:
+    build:
+      context: ./api-gateway
+      dockerfile: Dockerfile
+    container_name: cursos-api-gateway
+    depends_on:
+      - cursos-producer
+      - cursos-consumer
+    ports:
+      - "8082:8082"
+    environment:
+      - PRODUCER_URI=http://cursos-producer:8080
+      - CONSUMER_URI=http://cursos-consumer:8081
+    restart: always

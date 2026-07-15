@@ -1,0 +1,62 @@
+server:
+  port: 8082
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_UNIQUE
+      globalcors:
+        corsConfigurations:
+          '[/**]':
+            allowedOriginPatterns: "*"
+            allowedMethods: "*"
+            allowedHeaders: "*"
+            allowCredentials: true
+      routes:
+        - id: producer-auth
+          uri: ${PRODUCER_URI:http://cursos-producer:8080}
+          predicates:
+            - Path=/api/auth/**
+        - id: producer-cursos
+          uri: ${PRODUCER_URI:http://cursos-producer:8080}
+          predicates:
+            - Path=/api/cursos/**
+        - id: producer-inscripciones
+          uri: ${PRODUCER_URI:http://cursos-producer:8080}
+          predicates:
+            - Path=/api/inscripciones/**
+        - id: producer-examenes
+          uri: ${PRODUCER_URI:http://cursos-producer:8080}
+          predicates:
+            - Path=/api/examenes/**
+        - id: producer-calificaciones
+          uri: ${PRODUCER_URI:http://cursos-producer:8080}
+          predicates:
+            - Path=/api/calificaciones/**
+        - id: producer-resumenes
+          uri: ${PRODUCER_URI:http://cursos-producer:8080}
+          predicates:
+            - Path=/api/resumenes/**
+        - id: producer-resumen-compra
+          uri: ${PRODUCER_URI:http://cursos-producer:8080}
+          predicates:
+            - Path=/api/resumen-compra/**
+        - id: producer-bff
+          uri: ${PRODUCER_URI:http://cursos-producer:8080}
+          predicates:
+            - Path=/api/bff/**
+        - id: producer-swagger
+          uri: ${PRODUCER_URI:http://cursos-producer:8080}
+          predicates:
+            - Path=/swagger-ui/**,/v3/api-docs/**
+        - id: consumer-mensajes
+          uri: ${CONSUMER_URI:http://cursos-consumer:8081}
+          predicates:
+            - Path=/api/mensajes/**
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
